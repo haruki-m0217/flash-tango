@@ -26,6 +26,7 @@ input[type=range]{width:100%;accent-color:var(--g);height:44px;margin:0 0 14px}
 #start{width:100%;font-size:24px;min-height:72px;margin-bottom:10px}#resume{width:100%;margin-bottom:10px}#startTest{width:100%;margin-bottom:18px}
 .note{font-size:14px;color:var(--dim)}details{border-top:1px solid var(--line)}summary{cursor:pointer;min-height:52px;display:flex;align-items:center}summary::after{content:"＋";margin-left:auto;color:var(--g)}details[open] summary::after{content:"−"}
 textarea,input[type=text]{width:100%;background:#000;border:1px solid var(--line);border-radius:6px;padding:12px;font-size:16px}
+.pw{margin-top:6px}.pw input{flex:1 1 200px;min-height:48px;width:auto;letter-spacing:.06em}.pw button{flex:0 1 auto}
 #err{color:var(--mark);min-height:1.6em}
 #play{position:fixed;inset:0;display:flex;flex-direction:column;background:#000;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 #bar{height:4px}#fill{height:100%;width:0;background:var(--g)}
@@ -69,8 +70,10 @@ textarea,input[type=text]{width:100%;background:#000;border:1px solid var(--line
 <div class="row"><label><input type="checkbox" id="shuffle">順番を混ぜる</label><label><input type="checkbox" id="snd">音を鳴らす</label></div>
 </div><div class="more">
 <details id="dataBox"><summary>単語データを入れる</summary>
+<!--PW--><form id="pwForm"><label class="note" for="pw">合言葉を入れると、自分の単語帳が入ります。最初の1回だけです。</label><div class="row pw"><input type="text" id="pw" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go"><button class="go" id="pwGo">単語帳を入れる</button></div></form><!--/PW-->
+<p id="err" role="status"></p>
 <p class="note">データのファイルを選んでください。この端末の中だけに保存されます。</p>
-<div class="row"><input type="file" id="impFile" aria-label="データのファイル"></div><p id="err" role="status"></p>
+<div class="row"><input type="file" id="impFile" aria-label="データのファイル"></div>
 <p class="note">貼り付けて入れるときは、1行に「英語,品詞,和訳」の順で書きます。品詞は省略できます。</p>
 <p><input type="text" id="impName" placeholder="単語帳の名前" aria-label="単語帳の名前"></p><p><textarea id="impText" rows="4" placeholder="abandon,動詞,捨てる" aria-label="貼り付けるデータ"></textarea></p>
 <div class="row"><button id="impGo">貼り付けたデータを入れる</button><button id="del" hidden>選択中の単語帳を消す</button></div></details>
@@ -163,7 +166,14 @@ $('startTest').onclick=startTest;$('play').onpointerdown=e=>{if(!e.target.closes
 $('quit').onclick=()=>{stop();save('session',S);drawHome()};$('lapHome').onclick=$('tHome').onclick=drawHome;
 $('lapGo').onclick=()=>S.lap<3?begin(S.lap+1):startTest();
 $('tShow').onclick=()=>{$('tJa').textContent=words()[T.q[T.i]][2];$('tShow').hidden=true;$('tOk').hidden=$('tNo').hidden=false;$('tOk').focus()};$('tOk').onclick=()=>ans(true);$('tNo').onclick=()=>ans(false);
-$('impFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;const b=await f.arrayBuffer();let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(b)}catch(x){t=new TextDecoder('shift_jis').decode(b)}let J=null;try{J=JSON.parse(t)}catch(x){}if(J&&J.type==='flash-tango-books'&&Array.isArray(J.books)){const B=J.books.filter(b=>/^[a-z0-9]+$/.test(b.id)&&!DECKS[b.id]&&Array.isArray(b.words)&&b.words.length&&b.words.every(w=>Array.isArray(w)&&w.length===3&&w.every(x=>typeof x==='string')));if(!B.length){$('err').textContent='このファイルには入れられる単語帳がありません。';return}const old={...mine};B.forEach(b=>mine[b.id]={name:String(b.name),words:b.words});if(!save('decks',mine)){mine=old;$('err').textContent='保存できませんでした。端末の空き容量と、プライベートモードでないかを確かめてください。';return}cfg.deck=B[0].id;cfg.from=0;cfg.to=1e9;try{navigator.storage.persist()}catch(x){}drawHome();$('err').textContent=B.map(b=>b.name+' '+b.words.length+'語').join('、')+'を入れました。';e.target.value='';return}$('impText').value=t;$('err').textContent='';if(!$('impName').value)$('impName').value=f.name.replace(/\.\w+$/,'')};
+function addBooks(J){const B=J.books.filter(b=>/^[a-z0-9]+$/.test(b.id)&&!DECKS[b.id]&&Array.isArray(b.words)&&b.words.length&&b.words.every(w=>Array.isArray(w)&&w.length===3&&w.every(x=>typeof x==='string')));if(!B.length){$('err').textContent='このファイルには入れられる単語帳がありません。';return}const old={...mine};B.forEach(b=>mine[b.id]={name:String(b.name),words:b.words});if(!save('decks',mine)){mine=old;$('err').textContent='保存できませんでした。端末の空き容量と、プライベートモードでないかを確かめてください。';return}cfg.deck=B[0].id;cfg.from=0;cfg.to=1e9;try{navigator.storage.persist()}catch(x){}drawHome();$('err').textContent=B.map(b=>b.name+' '+b.words.length+'語').join('、')+'を入れました。';}
+$('pwForm').onsubmit=async e=>{e.preventDefault();const p=$('pw').value.normalize('NFKC').toLowerCase().replace(/[^a-z0-9]/g,''),say=t=>$('err').textContent=t;if(!p){say('合言葉を入れてください。');return}
+ $('pwGo').disabled=true;say('確かめています…');try{let d;try{const r=await fetch('books.enc.json');if(!r.ok)throw 0;d=await r.json()}catch(x){say('単語帳を取得できませんでした。電波を確かめて、もう一度押してください。');return}
+ const b=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));let J;try{const k=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:b(d.salt),iterations:d.iter},await crypto.subtle.importKey('raw',new TextEncoder().encode(p),'PBKDF2',false,['deriveKey']),{name:'AES-GCM',length:256},false,['decrypt']);
+ J=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b(d.iv)},k,b(d.data))))}catch(x){say('合言葉が違います。文字を確かめてください。');return}
+ $('pw').value='';addBooks(J)}finally{$('pwGo').disabled=false}};
+
+$('impFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;const b=await f.arrayBuffer();let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(b)}catch(x){t=new TextDecoder('shift_jis').decode(b)}let J=null;try{J=JSON.parse(t)}catch(x){}if(J&&J.type==='flash-tango-books'&&Array.isArray(J.books)){addBooks(J);e.target.value='';return}$('impText').value=t;$('err').textContent='';if(!$('impName').value)$('impName').value=f.name.replace(/\.\w+$/,'')};
 $('impGo').onclick=()=>{const{out,bad}=parse($('impText').value);if(!out.length){$('err').textContent='読み込める行がありません。「英語,品詞,和訳」の形か確かめてください。';return}
  const k='d'+Date.now();mine[k]={name:$('impName').value.trim()||'自分の単語',words:out};if(!save('decks',mine)){delete mine[k];$('err').textContent='保存できませんでした。ブラウザの保存容量を確かめてください。';return}
  cfg.deck=k;cfg.from=0;cfg.to=1e9;drawHome();$('impText').value='';$('err').textContent=out.length+'語を読み込みました。'+(bad?bad+'行は形が違うため飛ばしました。':'')};
