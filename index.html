@@ -48,7 +48,7 @@ textarea,input[type=text]{width:100%;background:#000;border:1px solid var(--line
 #lock{position:fixed;inset:0;z-index:9;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vmin;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 #lockMsg{margin:0;font-size:18px;font-weight:700}#lockMsg.bad{color:var(--mark)}
 #keys{--k:min(24vw,17vh,132px);display:grid;grid-template-columns:repeat(3,var(--k));gap:calc(var(--k)*.12)}
-#keys button{height:var(--k);min-height:0;padding:0;font:800 calc(var(--k)*.52)/1 var(--en);color:var(--g)}#keys button:active{background:var(--g);color:#000}#keys .z{grid-column:2}
+#keys button{height:var(--k);min-height:0;padding:0;font:800 calc(var(--k)*.52)/1 var(--en);color:var(--g)}#keys button:active{background:var(--g);color:#000}#keys .z{grid-column:2}#keys .x{font-size:18px;color:#fff}
 @media(orientation:landscape) and (min-width:560px){
 #home{max-width:1120px;display:grid;grid-template-columns:1fr 1fr;column-gap:clamp(24px,5vw,72px);align-items:center}
 #home .more{grid-column:1/-1;margin-top:12px}#calc{font-size:clamp(88px,15vw,184px);margin-top:14px}
@@ -60,7 +60,7 @@ textarea,input[type=text]{width:100%;background:#000;border:1px solid var(--line
 #hit{position:absolute;bottom:env(safe-area-inset-bottom);left:120px;right:120px;font-size:14px}
 #lapT,#tEn{margin-top:4vh}#tEn{font-size:56px}#tJa{min-height:1.5em}}
 </style></head><body>
-<!--LK--><section id="lock" aria-label="パスワード"><p id="lockMsg" role="status">パスワードを押してください</p><div id="keys"><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="0" class=z>0</button></div></section><!--/LK-->
+<!--LK--><section id="lock" hidden aria-label="パスワード"><p id="lockMsg" role="status">パスワードを押してください</p><div id="keys"><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="0" class=z>0</button><button type="button" class="x">戻る</button></div></section><!--/LK-->
 <main id="home">
 <div class="col">
 <select id="deck" aria-label="単語データ"></select>
@@ -188,10 +188,13 @@ document.onkeydown=e=>{if($('play').hidden)return;const k=e.key;if(![' ','p','P'
 document.onkeyup=e=>{if(!$('play').hidden&&e.key===' ')e.preventDefault()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&(playing||cd))pause()});
 drawHome();if(!BOOKS.length&&!Object.keys(mine).length)$('dataBox').open=true;
-// 画面を開くためだけのロック。単語データは別に、長い合言葉で暗号化してある
-const PIN='0';let unlocked=false;$('home').inert=true;
-function tapKey(k){if(unlocked)return;if(k===PIN){unlocked=true;$('lock').hidden=true;$('home').inert=false;return}$('lockMsg').textContent='パスワードが違います';$('lockMsg').className='bad'}
-$('keys').onclick=e=>{const b=e.target.closest('button');if(b)tapKey(b.dataset.k)};
-document.addEventListener('keydown',e=>{if(!unlocked&&/^[0-9]$/.test(e.key))tapKey(e.key)});
+// 自分の単語帳を始めるときだけ出す、画面上のロック。単語データは別に、長い合言葉で暗号化してある
+const PIN='0';let unlocked=false,after=null;
+function closeLock(){$('lock').hidden=true;$('home').inert=false;after=null}
+function gate(id,deckOf){const f=$(id).onclick;$(id).onclick=()=>{if(unlocked||!mine[deckOf()])return f();after=f;$('lockMsg').textContent='パスワードを押してください';$('lockMsg').className='';$('home').inert=true;$('lock').hidden=false}}
+gate('start',()=>cfg.deck);gate('startTest',()=>cfg.deck);gate('resume',()=>load('session',{}).deck);
+function tapKey(k){if($('lock').hidden)return;if(k===PIN){unlocked=true;const f=after;closeLock();f();return}$('lockMsg').textContent='パスワードが違います';$('lockMsg').className='bad'}
+$('keys').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.k)tapKey(b.dataset.k);else closeLock()};
+document.addEventListener('keydown',e=>{if($('lock').hidden)return;if(/^[0-9]$/.test(e.key))tapKey(e.key);else if(e.key==='Escape')closeLock()});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
